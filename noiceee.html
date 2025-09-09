@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Meme Voting Arena 🎭</title>
+  <style>
+    /* General Reset */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      background: linear-gradient(135deg, #f9f9f9, #eceff1);
+      color: #333;
+      padding-top: 80px;
+    }
+
+    header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      background: #673ab7;
+      color: white;
+      padding: 15px 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      z-index: 1000;
+    }
+
+    header h1 {
+      margin-bottom: 8px;
+      font-size: 1.6em;
+    }
+
+    nav {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    nav button {
+      background: rgba(255,255,255,0.2);
+      border: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      color: white;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    nav button:hover { background: rgba(255,255,255,0.35); }
+
+    h2 {
+      margin: 20px 0 10px;
+      color: #444;
+    }
+
+    .meme-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill,minmax(250px,1fr));
+      gap: 20px;
+      margin-top: 10px;
+    }
+
+    .meme {
+      background: white;
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .meme:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 6px 14px rgba(0,0,0,0.15);
+    }
+    .meme img {
+      max-width: 100%;
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+
+    .votes {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      margin-top: 5px;
+    }
+
+    .up, .down {
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      padding: 8px;
+      font-size: 1.1em;
+      transition: transform 0.2s, opacity 0.2s;
+    }
+    .up { background: #4caf50; color: white; }
+    .down { background: #f44336; color: white; }
+    .up:hover, .down:hover { transform: scale(1.1); }
+
+    form {
+      margin: 20px auto;
+      max-width: 400px;
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+    }
+    form input, form button {
+      width: 100%;
+      padding: 10px;
+      margin: 6px 0;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    form button {
+      background: #673ab7;
+      color: white;
+      border: none;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    form button:hover { background: #5e35b1; }
+
+    #leaderboard {
+      margin-top: 30px;
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+    }
+
+    #leaderboard li {
+      margin: 10px 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px;
+      border-radius: 8px;
+      transition: background 0.2s;
+    }
+    #leaderboard li:hover {
+      background: #f3f0fa;
+    }
+    #leaderboard img {
+      height: 40px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Meme Voting Arena 🎭</h1>
+    <nav>
+      <button onclick="scrollToSection('feed')">Feed</button>
+      <button onclick="scrollToSection('upload')">Upload</button>
+      <button onclick="scrollToSection('leaderboard')">Leaderboard</button>
+      <button onclick="toggleLogin()"><span id="loginStatus">Login</span></button>
+    </nav>
+  </header>
+
+  <!-- Meme Feed -->
+  <section id="feed">
+    <h2>🔥 Meme Feed</h2>
+    <div class="meme-grid" id="memeFeed"></div>
+  </section>
+
+  <!-- Meme Upload Form -->
+  <section id="upload">
+    <h2>Upload a Meme</h2>
+    <div id="uploadBox">
+      <p>⚠️ Please login to upload memes.</p>
+    </div>
+  </section>
+
+  <!-- Leaderboard -->
+  <section id="leaderboard">
+    <h2>🏆 Top 5 Memes</h2>
+    <ol id="leaderboardList"></ol>
+  </section>
+
+  <script>
+    // ---- State ----
+    let memes = [];
+    let loggedIn = false;
+    let currentUser = "guest";
+
+    // ---- Helpers ----
+    function scrollToSection(id){ document.getElementById(id).scrollIntoView({behavior:"smooth"}); }
+
+    function toggleLogin(){
+      loggedIn = !loggedIn;
+      currentUser = loggedIn ? "user1" : "guest";
+      document.getElementById("loginStatus").innerText = loggedIn ? "Logout" : "Login";
+      renderUploadBox();
+    }
+
+    // ---- Meme Feed Rendering ----
+    function renderMemes(){
+      const feed = document.getElementById("memeFeed");
+      feed.innerHTML = "";
+      memes.forEach(meme => {
+        const div = document.createElement("div");
+        div.className = "meme";
+        const score = meme.votes.reduce((sum,v)=>sum+v.vote,0);
+        const userVote = meme.votes.find(v=>v.user===currentUser)?.vote || 0;
+        div.innerHTML = `
+          <img src="${meme.url}" alt="Meme">
+          <p><b>${meme.title}</b></p>
+          <div class="votes">
+            <button class="up" style="opacity:${userVote===1?0.6:1}" onclick="vote('${meme.id}',1)">⬆</button>
+            <span class="count">${score}</span>
+            <button class="down" style="opacity:${userVote===-1?0.6:1}" onclick="vote('${meme.id}',-1)">⬇</button>
+          </div>
+        `;
+        feed.appendChild(div);
+      });
+      updateLeaderboard();
+    }
+
+    // ---- Voting ----
+    function vote(memeId, val){
+      if(!loggedIn) { alert("Login required to vote"); return; }
+      const meme = memes.find(m=>m.id===memeId);
+      const existing = meme.votes.find(v=>v.user===currentUser);
+      if(!existing){
+        meme.votes.push({user:currentUser, vote:val});
+      } else if(existing.vote === val){
+        meme.votes = meme.votes.filter(v=>v.user!==currentUser); // toggle off
+      } else {
+        existing.vote = val; // switch
+      }
+      renderMemes();
+    }
+
+    // ---- Upload ----
+    function renderUploadBox(){
+      const box = document.getElementById("uploadBox");
+      if(!loggedIn){
+        box.innerHTML = "<p>⚠️ Please login to upload memes.</p>";
+        return;
+      }
+      box.innerHTML = `
+        <form onsubmit="uploadMeme(event)">
+          <input type="text" id="memeTitle" placeholder="Meme Caption" required>
+          <input type="url" id="memeURL" placeholder="Image URL" required>
+          <button type="submit">Upload</button>
+        </form>
+      `;
+    }
+
+    function uploadMeme(e){
+      e.preventDefault();
+      const title = document.getElementById("memeTitle").value;
+      const url = document.getElementById("memeURL").value;
+      const newMeme = {id: Date.now().toString(), title, url, votes: []};
+      memes.unshift(newMeme);
+      renderMemes();
+      document.getElementById("memeTitle").value="";
+      document.getElementById("memeURL").value="";
+    }
+
+    // ---- Leaderboard ----
+    function updateLeaderboard(){
+      const list = document.getElementById("leaderboardList");
+      list.innerHTML = "";
+      const sorted = [...memes].sort((a,b)=>{
+        const sa = a.votes.reduce((s,v)=>s+v.vote,0);
+        const sb = b.votes.reduce((s,v)=>s+v.vote,0);
+        return sb-sa;
+      }).slice(0,5);
+      sorted.forEach(m=>{
+        const li = document.createElement("li");
+        const score = m.votes.reduce((s,v)=>s+v.vote,0);
+        li.innerHTML = `<img src="${m.url}" alt=""> <span>${m.title} — <b>${score} votes</b></span>`;
+        list.appendChild(li);
+      });
+    }
+
+    // ---- Initial Data ----
+    memes = [
+      {id:"1", title:"When you learn HTML in Notepad 🤓", url:"https://i.imgflip.com/30b1gx.jpg", votes:[]},
+      {id:"2", title:"Meme Voting Arena is LIVE!", url:"https://i.imgflip.com/1bij.jpg", votes:[]}
+    ];
+
+    renderUploadBox();
+    renderMemes();
+  </script>
+</body>
+</html>
